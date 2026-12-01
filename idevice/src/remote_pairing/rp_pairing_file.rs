@@ -6,7 +6,6 @@ use std::path::Path;
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use plist::Dictionary;
 use plist_macro::plist_to_xml_bytes;
-use rsa::rand_core::OsRng;
 use serde::de::Error;
 use tracing::{debug, warn};
 
@@ -43,7 +42,7 @@ impl RpPairingFile {
 
     pub fn generate(sending_host: &str) -> Self {
         // Ed25519 private key (persistent signing key)
-        let ed25519_private_key = SigningKey::generate(&mut OsRng);
+        let ed25519_private_key = SigningKey::generate(&mut rand::rng());
         let ed25519_public_key = VerifyingKey::from(&ed25519_private_key);
 
         let identifier =
@@ -58,7 +57,7 @@ impl RpPairingFile {
     }
 
     pub(crate) fn recreate_signing_keys(&mut self) {
-        let ed25519_private_key = SigningKey::generate(&mut OsRng);
+        let ed25519_private_key = SigningKey::generate(&mut rand::rng());
         let ed25519_public_key = VerifyingKey::from(&ed25519_private_key);
         self.e_public_key = ed25519_public_key;
         self.e_private_key = ed25519_private_key;
