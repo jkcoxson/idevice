@@ -16,12 +16,12 @@ use chacha20poly1305::{
     ChaCha20Poly1305, Key, KeyInit, Nonce,
     aead::{Aead, Payload},
 };
+use ed25519_dalek::Signer as _;
 use hkdf::Hkdf;
 use idevice_srp::{client::SrpClient, groups::G_3072, server::SrpServer};
 use plist::Value;
 use plist_macro::{PlistExt, plist};
 use rand::{Rng as _, RngExt as _};
-use rsa::signature::SignerMut as _;
 use sha2::Sha512;
 use tracing::{debug, warn};
 
@@ -457,7 +457,7 @@ impl<R: super::RpPairingSocketProvider> PairableHost<R> {
             },
             tlv::TLV8Entry {
                 tlv_type: Tt::Signature,
-                data: signature.to_vec(),
+                data: signature.to_bytes().to_vec(),
             },
             tlv::TLV8Entry {
                 tlv_type: Tt::Info,

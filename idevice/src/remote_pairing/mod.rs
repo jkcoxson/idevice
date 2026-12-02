@@ -8,13 +8,12 @@ use chacha20poly1305::{
     ChaCha20Poly1305, Key, KeyInit, Nonce,
     aead::{Aead, Payload},
 };
-use ed25519_dalek::Signature;
+use ed25519_dalek::{Signature, Signer as _};
 use hkdf::Hkdf;
 use idevice_srp::{client::SrpClient, groups::G_3072};
 use plist_macro::plist;
 use plist_macro::{PlistConvertible, PlistExt};
 use rand::Rng as _;
-use rsa::{rand_core::OsRng, signature::SignerMut};
 use serde::Serialize;
 use sha2::Sha512;
 use tracing::{debug, warn};
@@ -135,7 +134,7 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
         &mut self,
         pairing_file: &mut RpPairingFile,
     ) -> Result<(), IdeviceError> {
-        let x_private_key = EphemeralSecret::random_from_rng(OsRng);
+        let x_private_key = EphemeralSecret::random_from_rng(&mut rand::rng());
         let x_public_key = X25519PublicKey::from(&x_private_key);
 
         let pairing_data = tlv::serialize_tlv8(&[
@@ -232,7 +231,7 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             },
             tlv::TLV8Entry {
                 tlv_type: tlv::PairingDataComponentType::Signature,
-                data: signature.to_vec(),
+                data: signature.to_bytes().to_vec(),
             },
         ];
         let plaintext = tlv::serialize_tlv8(&plaintext);
@@ -653,7 +652,7 @@ impl<R: RpPairingSocketProvider> RemotePairingClient<R> {
             },
             tlv::TLV8Entry {
                 tlv_type: tlv::PairingDataComponentType::Signature,
-                data: signature.to_vec(),
+                data: signature.to_bytes().to_vec(),
             },
             tlv::TLV8Entry {
                 tlv_type: tlv::PairingDataComponentType::Info,
