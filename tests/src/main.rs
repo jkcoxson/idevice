@@ -23,6 +23,7 @@ mod heartbeat;
 mod house_arrest;
 mod installation_proxy;
 mod location_simulation;
+mod mcinstall;
 mod misagent;
 mod mobile_image_mounter;
 mod mobileactivationd;
@@ -230,6 +231,10 @@ async fn main() -> ExitCode {
     // ── AMFI ──────────────────────────────────────────────────────────────────
     println!("\n── AMFI ─────────────────────────────────────────────────────────");
     amfi::run_tests(&usbmuxd_device, &mut success, &mut failure).await;
+
+    // ── MCInstall ─────────────────────────────────────────────────────────────
+    println!("\n── MCInstall ────────────────────────────────────────────────────");
+    mcinstall::run_tests(&usbmuxd_device, &mut success, &mut failure).await;
 
     // ── Misagent ──────────────────────────────────────────────────────────────
     println!("\n── Misagent ─────────────────────────────────────────────────────");

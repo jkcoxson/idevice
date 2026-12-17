@@ -29,6 +29,8 @@ pub mod installation_proxy;
 #[cfg(feature = "installcoordination_proxy")]
 pub mod installcoordination_proxy;
 pub mod lockdown;
+#[cfg(feature = "mcinstall")]
+pub mod mcinstall;
 #[cfg(feature = "misagent")]
 pub mod misagent;
 #[cfg(feature = "mobile_image_mounter")]

@@ -59,6 +59,7 @@ To keep dependency bloat and compile time down, everything is contained in featu
 | `installation_proxy`   | Manage app installation and uninstallation.|
 | `installcoordination_proxy` | Manage app installation coordination.|
 | `location_simulation`  | Simulate GPS locations on the device.|
+| `mcinstall`            | Manage configuration profiles, read supervision and erase the device.|
 | `misagent`             | Manage provisioning profiles on the device.|
 | `mobile_image_mounter` | Manage DDI images.|
 | `mobileactivationd`    | Activate/Deactivate device.|
