@@ -701,7 +701,7 @@ impl Idevice {
             let mut connector =
                 openssl::ssl::SslConnector::builder(openssl::ssl::SslMethod::tls())?;
             if legacy {
-                connector.set_min_proto_version(Some(openssl::ssl::SslVersion::SSL3))?;
+                connector.set_min_proto_version(Some(openssl::ssl::SslVersion::TLS1))?;
                 connector.set_max_proto_version(Some(openssl::ssl::SslVersion::TLS1))?;
                 connector.set_cipher_list("ALL:!aNULL:!eNULL:@SECLEVEL=0")?;
                 connector.set_options(openssl::ssl::SslOptions::ALLOW_UNSAFE_LEGACY_RENEGOTIATION);
