@@ -39,8 +39,8 @@ pub struct PairingFile {
     pub host_id: String,
     /// Escrow bag allowing for access while locked
     pub escrow_bag: Option<Vec<u8>>,
-    /// Device's WiFi MAC address
-    pub wifi_mac_address: String,
+    /// Device's WiFi MAC address, missing from some iOS 4 pairing records
+    pub wifi_mac_address: Option<String>,
     /// Device's Unique Device Identifier (optional)
     pub udid: Option<String>,
 }
@@ -56,7 +56,7 @@ pub struct PairingFile {
     pub system_buid: String,
     pub host_id: String,
     pub escrow_bag: Option<Vec<u8>>,
-    pub wifi_mac_address: String,
+    pub wifi_mac_address: Option<String>,
     pub udid: Option<String>,
 }
 
@@ -75,7 +75,7 @@ struct RawPairingFile {
     host_id: String,
     escrow_bag: Option<Data>, // None on Apple Watch
     #[serde(rename = "WiFiMACAddress")]
-    wifi_mac_address: String,
+    wifi_mac_address: Option<String>, // None on some iOS 4 devices
     #[serde(rename = "UDID")]
     udid: Option<String>,
 }
