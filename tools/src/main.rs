@@ -44,6 +44,7 @@ mod installcoordination_proxy;
 mod instproxy;
 mod location_simulation;
 mod lockdown;
+mod mcinstall;
 mod misagent;
 mod mobilebackup2;
 mod mounter;
@@ -152,6 +153,7 @@ async fn async_main() {
         .with_subcommand("instproxy", instproxy::register())
         .with_subcommand("location_simulation", location_simulation::register())
         .with_subcommand("lockdown", lockdown::register())
+        .with_subcommand("mcinstall", mcinstall::register())
         .with_subcommand("misagent", misagent::register())
         .with_subcommand("mobilebackup2", mobilebackup2::register())
         .with_subcommand("mounter", mounter::register())
@@ -291,6 +293,9 @@ async fn async_main() {
         }
         "lockdown" => {
             lockdown::main(sub_args, provider).await;
+        }
+        "mcinstall" => {
+            mcinstall::main(sub_args, provider).await;
         }
         "misagent" => {
             misagent::main(sub_args, provider).await;
