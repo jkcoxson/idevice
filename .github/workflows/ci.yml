@@ -126,9 +126,9 @@ jobs:
             pkg-config
 
       - name: Install just
-        run: |
-          curl -sL https://just.systems/install.sh | bash -s -- --to ~/.cargo/bin
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+        uses: taiki-e/install-action@v2
+        with:
+          tool: just
 
       - name: Cache Cargo
         uses: actions/cache@v4
