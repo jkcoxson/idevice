@@ -317,11 +317,15 @@ impl<'a> InnerFileDescriptor<'a> {
     async fn close_inner(mut self: Pin<&mut Self>) -> Result<(), IdeviceError> {
         let header_payload = self.fd.to_le_bytes().to_vec();
 
+        // close() consumes the handle even when FileClose fails. Mark it as
+        // attempted before awaiting so Drop doesn't panic and mask the error.
+        // SAFETY: only the flag is changed; the descriptor remains pinned in place.
+        unsafe { self.as_mut().get_unchecked_mut().dropped = true }
+
         self.as_mut()
             .send_packet(AfcOpcode::FileClose, header_payload, Vec::new())
             .await?;
 
-        unsafe { Pin::into_inner_unchecked(self).dropped = true }
         Ok(())
     }
 }
@@ -360,6 +364,11 @@ impl OwnedInnerFileDescriptor {
 
     async fn close_inner(mut self: Pin<&mut Self>) -> Result<AfcClient, IdeviceError> {
         let header_payload = self.fd.to_le_bytes().to_vec();
+
+        // close() consumes the handle even when FileClose fails. Mark it as
+        // attempted before awaiting so Drop doesn't panic and mask the error.
+        // SAFETY: only the flag is changed; the descriptor remains pinned in place.
+        unsafe { self.as_mut().get_unchecked_mut().dropped = true }
 
         self.as_mut()
             .send_packet(AfcOpcode::FileClose, header_payload, Vec::new())
