@@ -34,7 +34,7 @@ pub struct EraseOptions {
     pub disallow_proximity_setup: bool,
 }
 
-/// What is known after an erase was sent
+/// What is known after the whole erase request was sent
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EraseOutcome {
     /// The device said it will erase
@@ -98,6 +98,7 @@ impl McInstallClient {
                 "missing OrderedIdentifiers array in GetProfileList response".into(),
             ));
         };
+        // Checked per profile below, so a device without profiles may leave this out.
         let mut metadata = res
             .remove("ProfileMetadata")
             .and_then(Value::into_dictionary)
@@ -114,7 +115,12 @@ impl McInstallClient {
                 let metadata = metadata
                     .remove(&identifier)
                     .and_then(Value::into_dictionary)
-                    .unwrap_or_default();
+                    .ok_or_else(|| {
+                        warn!("GetProfileList did not return metadata for {identifier}");
+                        IdeviceError::UnexpectedResponse(
+                            "missing ProfileMetadata for a listed profile".into(),
+                        )
+                    })?;
                 Ok(InstalledProfile {
                     identifier,
                     metadata,
@@ -182,10 +188,9 @@ impl McInstallClient {
         let uuid = profile.metadata.remove("PayloadUUID").ok_or_else(|| {
             IdeviceError::UnexpectedResponse("missing PayloadUUID in profile metadata".into())
         })?;
-        let version = profile
-            .metadata
-            .remove("PayloadVersion")
-            .unwrap_or_else(|| Value::from(1));
+        let version = profile.metadata.remove("PayloadVersion").ok_or_else(|| {
+            IdeviceError::UnexpectedResponse("missing PayloadVersion in profile metadata".into())
+        })?;
 
         // The device expects the target as a plist document inside the request.
         let mut target = Vec::new();
@@ -216,23 +221,22 @@ impl McInstallClient {
     /// Whether the device answered. Neither outcome proves that the erase finished.
     ///
     /// # Errors
-    /// Returns `IdeviceError` if there is no connection, the device refuses or its
-    /// answer is malformed
+    /// Returns `IdeviceError` if the request could not be sent, the device refuses or
+    /// its answer is malformed
     pub async fn erase_device(
         &mut self,
         options: EraseOptions,
     ) -> Result<EraseOutcome, IdeviceError> {
-        let res = self
-            .request(crate::plist!({
+        self.idevice
+            .send_plist(crate::plist!({
                 "RequestType": "EraseDevice",
                 "PreserveDataPlan": options.preserve_data_plan,
                 "DisallowProximitySetup": options.disallow_proximity_setup
             }))
-            .await;
+            .await?;
 
-        match res {
+        match self.read_response().await {
             Ok(_) => Ok(EraseOutcome::Acknowledged),
-            // The request may have arrived even if the connection broke while sending it.
             Err(IdeviceError::Socket(e)) => {
                 warn!("Connection ended without an answer to the erase: {e}");
                 Ok(EraseOutcome::NoResponse)
@@ -244,6 +248,11 @@ impl McInstallClient {
     /// Sends a request and returns the response if the device acknowledged it
     async fn request(&mut self, req: Value) -> Result<Dictionary, IdeviceError> {
         self.idevice.send_plist(req).await?;
+        self.read_response().await
+    }
+
+    /// Reads a response and returns it if the device acknowledged the request
+    async fn read_response(&mut self) -> Result<Dictionary, IdeviceError> {
         let res = self.idevice.read_plist().await?;
 
         match res.get("Status").and_then(Value::as_string) {
