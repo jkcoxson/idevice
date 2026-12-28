@@ -13,50 +13,68 @@ use rustls::{
         danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
     },
     pki_types::{CertificateDer, PrivateKeyDer, ServerName, UnixTime, pem::PemObject},
+    server::ParsedCertificate,
 };
 use std::sync::Arc;
 
 use crate::{IdeviceError, pairing_file::PairingFile};
 
 #[derive(Debug)]
-pub struct NoServerNameVerification {
+pub struct DeviceCertificateVerification {
     inner: Arc<WebPkiServerVerifier>,
+    device_certificate: CertificateDer<'static>,
 }
 
-impl NoServerNameVerification {
-    pub fn new(inner: Arc<WebPkiServerVerifier>) -> Self {
-        Self { inner }
+impl DeviceCertificateVerification {
+    pub fn new(
+        inner: Arc<WebPkiServerVerifier>,
+        device_certificate: CertificateDer<'static>,
+    ) -> Self {
+        Self {
+            inner,
+            device_certificate,
+        }
     }
 }
 
-impl ServerCertVerifier for NoServerNameVerification {
+impl ServerCertVerifier for DeviceCertificateVerification {
     fn verify_server_cert(
         &self,
-        _end_entity: &CertificateDer<'_>,
+        end_entity: &CertificateDer<'_>,
         _intermediates: &[CertificateDer<'_>],
         _server_name: &ServerName<'_>,
         _ocsp: &[u8],
         _now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
+        // Lockdown certificates are self-signed and do not have a DNS name. The
+        // pair record is the trust anchor, so authenticate the exact certificate
+        // and let rustls verify the handshake signature with its public key.
+        let _ = ParsedCertificate::try_from(end_entity)?;
+        if end_entity.as_ref() != self.device_certificate.as_ref() {
+            return Err(rustls::Error::InvalidCertificate(
+                rustls::CertificateError::ApplicationVerificationFailure,
+            ));
+        }
+
         Ok(ServerCertVerified::assertion())
     }
 
     fn verify_tls12_signature(
         &self,
-        _message: &[u8],
-        _cert: &CertificateDer<'_>,
-        _dss: &DigitallySignedStruct,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        Ok(HandshakeSignatureValid::assertion())
+        self.inner.verify_tls12_signature(message, cert, dss)
     }
 
     fn verify_tls13_signature(
         &self,
-        _message: &[u8],
-        _cert: &CertificateDer<'_>,
-        _dss: &DigitallySignedStruct,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        Ok(HandshakeSignatureValid::assertion())
+        self.inner.verify_tls13_signature(message, cert, dss)
     }
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
@@ -75,7 +93,10 @@ pub fn create_client_config(pairing_file: &PairingFile) -> Result<ClientConfig, 
         .unwrap();
 
     let inner = rustls::client::WebPkiServerVerifier::builder(Arc::new(root_store)).build()?;
-    let verifier = Arc::new(NoServerNameVerification::new(inner));
+    let verifier = Arc::new(DeviceCertificateVerification::new(
+        inner,
+        pairing_file.device_certificate.clone(),
+    ));
     config.dangerous().set_certificate_verifier(verifier);
 
     Ok(config)

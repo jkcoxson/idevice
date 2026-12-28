@@ -707,11 +707,45 @@ impl Idevice {
                 connector.set_options(openssl::ssl::SslOptions::ALLOW_UNSAFE_LEGACY_RENEGOTIATION);
             }
 
-            let mut connector = connector.build().configure()?.into_ssl("Device")?;
+            // Lockdown device certificates are self-signed and have no DNS name.
+            // Trust the pair-record certificate explicitly, then require the peer
+            // to present that exact certificate during OpenSSL's PEER verification.
+            connector
+                .cert_store_mut()
+                .add_cert(pairing_file.device_certificate.clone())?;
+            connector
+                .cert_store_mut()
+                .add_cert(pairing_file.root_certificate.clone())?;
+            let device_certificate = pairing_file.device_certificate.to_der()?;
+            let mut connector = connector
+                .build()
+                .configure()?
+                .verify_hostname(false)
+                .into_ssl("Device")?;
+            // Older devices use self-signed end-entity certificates that
+            // OpenSSL does not accept as trust anchors without partial chains.
+            connector
+                .param_mut()
+                .set_flags(openssl::x509::verify::X509VerifyFlags::PARTIAL_CHAIN)?;
 
             connector.set_certificate(&pairing_file.host_certificate)?;
             connector.set_private_key(&pairing_file.host_private_key)?;
-            connector.set_verify(openssl::ssl::SslVerifyMode::empty());
+            connector.set_verify_callback(
+                openssl::ssl::SslVerifyMode::PEER,
+                move |preverify_ok, ctx| {
+                    if ctx.error_depth() == 0 {
+                        let matches = ctx
+                            .current_cert()
+                            .and_then(|cert| cert.to_der().ok())
+                            .as_deref()
+                            == Some(device_certificate.as_slice());
+                        if !matches {
+                            return false;
+                        }
+                    }
+                    preverify_ok
+                },
+            );
             let socket = self.socket.take().unwrap();
             let mut ssl_stream = tokio_openssl::SslStream::new(connector, socket)?;
             std::pin::Pin::new(&mut ssl_stream).connect().await?;
