@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "idevice"
-version = "0.1.68"
+version = "0.1.69"
 dependencies = [
  "aes 0.8.4",
  "async-stream",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "idevice-ffi"
-version = "0.1.68"
+version = "0.1.69"
 dependencies = [
  "cbindgen",
  "futures",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "idevice-tools"
-version = "0.1.68"
+version = "0.1.69"
 dependencies = [
  "base64 0.22.1",
  "clap",
