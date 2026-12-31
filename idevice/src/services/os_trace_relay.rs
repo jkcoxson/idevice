@@ -258,8 +258,8 @@ impl OsTraceRelayReceiver {
         let packet = &packet[42..];
 
         // Parse timestamp (seconds + microseconds)
-        let seconds = u32::from_le_bytes([packet[0], packet[1], packet[2], packet[3]]);
-        let packet = &packet[8..]; // skip 4 bytes padding after seconds
+        let seconds = read_u64(packet, 0);
+        let packet = &packet[8..];
         let microseconds = u32::from_le_bytes([packet[0], packet[1], packet[2], packet[3]]);
         let packet = &packet[4..];
 
@@ -342,14 +342,12 @@ impl OsTraceRelayReceiver {
             None
         };
 
-        let timestamp = match DateTime::from_timestamp(seconds as i64, microseconds) {
-            Some(t) => t.naive_local(),
-            None => {
-                return Err(IdeviceError::UnexpectedResponse(
-                    "invalid timestamp in log packet".into(),
-                ));
-            }
-        };
+        let timestamp = match (i64::try_from(seconds), microseconds) {
+            (Ok(seconds), 0..=999_999) => DateTime::from_timestamp(seconds, microseconds * 1_000),
+            _ => None,
+        }
+        .ok_or_else(|| IdeviceError::UnexpectedResponse("invalid timestamp in log packet".into()))?
+        .naive_utc();
 
         Ok(OsTraceLog {
             pid,
